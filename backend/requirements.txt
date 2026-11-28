@@ -1,0 +1,37 @@
+# ============================================================
+# 校园设施报修系统 - 后端依赖（Python 3.11 验证通过）
+# 安装：python -m venv .venv && .venv/Scripts/pip install -r requirements.txt
+# ============================================================
+
+# ---- Web 框架 ----
+fastapi==0.116.1
+starlette==0.47.3
+uvicorn[standard]==0.54.0
+
+# ---- 配置与数据校验 ----
+pydantic==2.11.10
+pydantic-settings==2.15.0
+
+# ---- 数据库 ----
+sqlalchemy==2.0.58
+pymysql==1.2.4
+cryptography==50.0.2
+
+# ---- Redis ----
+redis==8.1.0
+
+# ---- 认证 ----
+pyjwt==2.15.1
+bcrypt==5.0.0
+python-multipart==0.0.20
+
+# ---- LangGraph 智能客服 ----
+langgraph==1.2.24
+langchain-core==1.7.7
+langchain-openai==1.7.4
+openai==2.54.0
+langsmith==0.14.17
+
+# ---- 测试 ----
+pytest==9.2.0
+httpx==0.28.1
