@@ -61,10 +61,14 @@ class AgentNodes:
                 and rules.looks_like_repair_continuation(message):
             intent = "repair"
 
+        # 提到"我的任务 / 维修订单 / 工单"时按查询处理，避免模型判成知识问答
+        if intent in ("knowledge", "greeting") and re.search(r"(我的|查|看|有几).{0,4}(任务|订单|工单|维修单|待办)", message):
+            intent = "query"
+
         # 模型偶尔把"在吗""谢谢"这类短句判成工单查询，导致答非所问：
         # 没有工单实体又很短时，回退到问候/知识，而不是去查"我的报修记录"。
         if intent == "query" and len(message.strip()) <= 8 \
-                and not re.search(r"(工单|报修|进度|任务|编号|WX|查)", message, re.I):
+                and not re.search(r"(工单|报修|进度|任务|编号|订单|维修单|待办|WX|查)", message, re.I):
             intent = "greeting" if re.search(r"(在吗|在么|你好|您好|hi|hello|谢谢)", message, re.I) else "knowledge"
 
         return {
@@ -226,11 +230,23 @@ class AgentNodes:
         category = rules.classify_fault(message) if FAULT_KEYWORDS.search(message) else None
         entries = tools.search_repair_knowledge(self.db, message, category, limit=2)
         if not entries:
+            if self.user.role == "repairer":
+                reply = (
+                    "知识库里暂时没有相关规定。你可以让我查名下任务（直接说“我的任务”）、"
+                    "说明维修流程，或描述故障现象查处理方法。"
+                )
+                quick = ["我的任务", "维修流程"]
+            elif self.user.role in ("support", "admin"):
+                reply = "知识库里暂时没有相关规定。你可以把工单编号发给我查询进度，或到「客服工作台」处理客户咨询。"
+                quick = ["怎么查询工单进度", "报修流程"]
+            else:
+                reply = "知识库里暂时没有相关规定，建议转人工客服确认，或直接描述故障让我帮你整理报修。"
+                quick = ["转人工客服", "我要报修"]
             return {
                 "stage": "answered",
-                "reply": "知识库里暂时没有相关规定，建议转人工客服确认，或直接描述故障让我帮你报修。",
+                "reply": reply,
                 "retrieved_knowledge": [],
-                "quick_replies": ["转人工客服", "我要报修"],
+                "quick_replies": quick,
             }
 
         context = "\n".join(f"【{item['title']}】{item['content']}" for item in entries)
@@ -241,11 +257,15 @@ class AgentNodes:
             answer = f"关于「{entries[0]['title']}」：{entries[0]['content']}"
             if len(entries) > 1:
                 answer += f"\n另外：{entries[1]['content']}"
+        quick = ["我的任务", "维修流程"] if self.user.role == "repairer" else (
+            ["怎么查询工单进度", "报修流程"] if self.user.role in ("support", "admin")
+            else ["我要报修", "转人工客服"]
+        )
         return {
             "stage": "answered",
             "reply": answer,
             "retrieved_knowledge": entries,
-            "quick_replies": ["我要报修", "转人工客服"],
+            "quick_replies": quick,
         }
 
     def human(self, state: AgentState) -> dict[str, Any]:

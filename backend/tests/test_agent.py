@@ -134,3 +134,15 @@ def test_repairer_human_gets_guidance_without_session(repairer_client, support_c
     assert data["support_session_id"] is None
     after = len(support_client.get("/api/v1/support/sessions").json())
     assert after == before
+
+
+def test_repairer_orders_phrase_maps_to_query(admin_client, student_client, repairer_client, seed_users):
+    order = create_order(student_client)
+    admin_client.post(f"/api/v1/repair-orders/{order['id']}/review", json={"approved": True})
+    admin_client.post(
+        f"/api/v1/repair-orders/{order['id']}/dispatch",
+        json={"staff_id": seed_users["staff"].id},
+    )
+    data = repairer_client.post("/api/v1/agent/chat", json={"message": "我有维修订单"}).json()
+    assert data["info"]["intent"] == "query"
+    assert order["order_no"] in data["reply"]
