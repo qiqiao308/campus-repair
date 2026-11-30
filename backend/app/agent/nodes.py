@@ -54,6 +54,19 @@ class AgentNodes:
                     intent = candidate
                 llm_entities = data
 
+        # 已有报修草稿时，用户往往只补充"6 栋 412"这类短信息，
+        # 模型和规则都可能误判为知识问答/问候，这里按上下文纠偏。
+        has_draft = bool(state.get("fault_description") or state.get("building") or state.get("room"))
+        if has_draft and intent in ("knowledge", "greeting") \
+                and rules.looks_like_repair_continuation(message):
+            intent = "repair"
+
+        # 模型偶尔把"在吗""谢谢"这类短句判成工单查询，导致答非所问：
+        # 没有工单实体又很短时，回退到问候/知识，而不是去查"我的报修记录"。
+        if intent == "query" and len(message.strip()) <= 8 \
+                and not re.search(r"(工单|报修|进度|任务|编号|WX|查)", message, re.I):
+            intent = "greeting" if re.search(r"(在吗|在么|你好|您好|hi|hello|谢谢)", message, re.I) else "knowledge"
+
         return {
             "intent": intent,
             "intent_label": INTENT_LABELS.get(intent, "维修咨询"),
@@ -158,7 +171,46 @@ class AgentNodes:
 
     # ---------- 其他意图 ----------
     def query(self, state: AgentState) -> dict[str, Any]:
-        orders = tools.query_repair_orders(self.db, self.user.id, limit=3)
+        message = state.get("message", "")
+
+        # 客服 / 管理员：没有个人报修记录，按工单号查询或引导到客服工作台
+        if self.user.role in ("support", "admin"):
+            match = re.search(r"WX\d{6,}", message)
+            if match:
+                detail = tools.query_order_detail(self.db, self.user, match.group(0))
+                if detail:
+                    reply = (
+                        f"工单 {detail['order_no']}：{detail['status']}｜{detail['location']}｜"
+                        f"{detail['fault_category']}，提交于 {detail['submit_time']}。"
+                    )
+                else:
+                    reply = "没有找到这个工单号，请确认编号是否正确。"
+            else:
+                reply = (
+                    "客服账号没有个人报修记录。请把工单编号（例如 WX202611280001）发给我，"
+                    "我可以帮你查询进度；需要代客户报修或修改信息，请在「客服工作台」发起代客操作申请。"
+                )
+            return {"stage": "answered", "reply": reply, "quick_replies": ["代客操作怎么授权", "报修流程"]}
+
+        result = tools.query_repair_orders(self.db, self.user, limit=5)
+        orders = result["orders"]
+
+        if result["scope"] == "assigned":
+            if not orders:
+                reply = "你当前没有指派给自己的维修任务。新的派单会通过站内通知提醒你。"
+            else:
+                lines = [
+                    f"• {item['order_no']}｜{item['status_label']}｜{item['location']}｜"
+                    f"{item['fault_category']}｜报修人 {item['reporter_name'] or '—'}"
+                    for item in orders
+                ]
+                reply = (
+                    f"你名下最近的 {len(orders)} 个维修任务：\n"
+                    + "\n".join(lines)
+                    + "\n可到「我的任务」查看详情并接单。"
+                )
+            return {"stage": "answered", "reply": reply, "quick_replies": ["我的任务", "维修流程"]}
+
         if not orders:
             reply = "你还没有报修记录。如果需要报修，直接描述故障位置和现象即可，我来帮你整理。"
         else:
@@ -206,6 +258,24 @@ class AgentNodes:
 
     def greet(self, state: AgentState) -> dict[str, Any]:
         name = self.user.real_name or "同学"
+        if self.user.role == "repairer":
+            return {
+                "stage": "answered",
+                "reply": (
+                    f"你好，{name}师傅！我是校园维修助手小维。"
+                    "我可以帮你查看名下的维修任务、说明处理流程与维修知识；报修由学生发起。"
+                ),
+                "quick_replies": ["我的任务", "维修流程", "常见故障处理"],
+            }
+        if self.user.role in ("support", "admin"):
+            return {
+                "stage": "answered",
+                "reply": (
+                    f"你好，{name}！我是校园维修助手小维。"
+                    "把工单编号发给我，我可以帮你查询进度；需要代客户操作，请在「客服工作台」发起授权申请。"
+                ),
+                "quick_replies": ["代客操作怎么授权", "报修流程"],
+            }
         return {
             "stage": "answered",
             "reply": f"你好，{name}！我是校园维修助手小维。你可以直接描述故障（例如“宿舍卫生间水龙头一直漏水”），我帮你整理报修信息；也可以问我报修进度或维修流程。",

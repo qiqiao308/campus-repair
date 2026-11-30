@@ -34,7 +34,7 @@ def detect_intent(message: str) -> str:
     text = message.strip()
     if re.search(r"(人工|真人|客服|转人工|找人处理)", text):
         return "human"
-    if re.search(r"(进度|到哪|处理到|怎么样了|查询|查一下|我的报修|我的工单|工单状态|工单号)", text):
+    if re.search(r"(进度|到哪|处理到|怎么样了|查询|查一下|我的报修|我的工单|工单状态|工单号|我的任务|维修任务|待接单)", text):
         return "query"
     # 疑问句优先判为知识问答，但明确表达"我要报修/申请维修"时仍走报修流程
     if re.search(r"(怎么|如何|多久|流程|收费|注意|规定|是什么|能不能|可不可以|什么时候)", text):
@@ -47,6 +47,19 @@ def detect_intent(message: str) -> str:
     if re.search(r"(你好|您好|hi|hello|在吗|在么)", text, re.I):
         return "greeting"
     return "knowledge"
+
+
+def looks_like_repair_continuation(message: str) -> bool:
+    """判断一句话是否像"报修流程中的补充回答"（补位置、补房间号等）。
+
+    仅在已有报修上下文时使用，避免把普通闲聊强行拉回报修流程。
+    """
+    text = message.strip()
+    if not text or len(text) > 30:
+        return False
+    if re.search(r"(怎么|如何|流程|收费|规定|是什么|能不能|可不可以|为什么)", text):
+        return False
+    return bool(re.search(r"\d{2,4}", text) or re.search(r"(栋|幢|楼|层|室|房间|宿舍|公寓|馆|楼)", text))
 
 
 def detect_facility(message: str) -> tuple[str | None, str | None]:

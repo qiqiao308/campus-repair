@@ -96,3 +96,24 @@ def test_confirm_requires_valid_draft(student_client):
         json={"draft": {"building": "", "fault_description": "", "fault_category": ""}},
     )
     assert response.status_code == 400
+
+
+def test_repairer_query_assigned_tasks(admin_client, student_client, repairer_client, seed_users):
+    order = create_order(student_client)
+    admin_client.post(f"/api/v1/repair-orders/{order['id']}/review", json={"approved": True})
+    admin_client.post(
+        f"/api/v1/repair-orders/{order['id']}/dispatch",
+        json={"staff_id": seed_users["staff"].id},
+    )
+    data = repairer_client.post(
+        "/api/v1/agent/chat", json={"message": "我的任务有哪些"}
+    ).json()
+    assert data["info"]["intent"] == "query"
+    assert order["order_no"] in data["reply"]
+    assert "任务" in data["reply"]
+
+
+def test_support_query_guides_to_order_no(support_client):
+    data = support_client.post("/api/v1/agent/chat", json={"message": "我的工单"}).json()
+    assert data["info"]["intent"] == "query"
+    assert "工单编号" in data["reply"]

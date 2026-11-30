@@ -36,6 +36,20 @@ def _create_database() -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
+def disable_llm():
+    """测试固定走规则引擎，避免外部模型带来的不确定性与网络依赖。"""
+    from pydantic import SecretStr
+
+    from app.agent import llm
+    from app.core.config import get_settings
+
+    get_settings().llm_api_key = SecretStr("")
+    llm._client = None
+    yield
+    llm._client = None
+
+
+@pytest.fixture(scope="session", autouse=True)
 def prepare_database():
     _create_database()
     Base.metadata.create_all(bind=engine)

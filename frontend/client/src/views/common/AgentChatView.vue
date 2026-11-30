@@ -41,7 +41,7 @@
         <div v-if="!messages.length" class="welcome">
           <div class="welcome-bot"><AppIcon name="sparkles" :size="26" /></div>
           <h3>你好，我是小维</h3>
-          <p>描述你遇到的设施故障，我帮你整理报修信息；也可以问我工单进度和维修流程。</p>
+          <p>{{ welcomeText }}</p>
           <div class="samples">
             <button v-for="sample in samples" :key="sample" @click="fillInput(sample)">{{ sample }}</button>
           </div>
@@ -229,7 +229,20 @@ const pendingImages = ref([])
 const scrollRef = ref(null)
 const fileRef = ref(null)
 
-const samples = ['宿舍水龙头一直漏水怎么报修', '我的报修到哪一步了', '报修流程是怎样的']
+const welcomeText = computed(() => {
+  if (auth.role === 'repairer') {
+    return '我可以帮你查看名下的维修任务、说明处理流程与维修知识；新的派单会通过站内通知提醒你。'
+  }
+  if (auth.role === 'support') {
+    return '把工单编号发给我，我可以帮你查询进度；代客户操作请在客服工作台发起授权申请。'
+  }
+  return '描述你遇到的设施故障，我帮你整理报修信息；也可以问我工单进度和维修流程。'
+})
+const samples = computed(() => {
+  if (auth.role === 'repairer') return ['我的任务有哪些', '维修流程是怎样的', '水龙头漏水怎么处理']
+  if (auth.role === 'support') return ['怎么查询工单进度', '代客操作怎么授权', '报修流程是怎样的']
+  return ['宿舍水龙头一直漏水怎么报修', '我的报修到哪一步了', '报修流程是怎样的']
+})
 const flowSteps = ['意图识别', '信息补全', '故障分类', '用户确认']
 
 const completion = computed(() => info.value?.completion || 0)

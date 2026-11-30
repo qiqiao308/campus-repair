@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.agent import rules
 from app.core.enums import OrderStatus, Urgency
 from app.models.order import RepairOrder
-from app.models.user import User
+from app.models.user import RepairStaff, User
 from app.repositories.misc import AgentRepository
 
 
@@ -73,30 +73,47 @@ def search_repair_knowledge(db: Session, query: str, category: str | None = None
     ]
 
 
-def query_repair_orders(db: Session, user_id: int, limit: int = 3) -> list[dict[str, Any]]:
-    """只查询当前登录用户自己的工单（数据归属校验）。"""
-    rows = db.scalars(
-        select(RepairOrder)
-        .where(RepairOrder.user_id == user_id)
-        .order_by(RepairOrder.id.desc())
-        .limit(limit)
-    ).all()
-    return [
-        {
+def query_repair_orders(db: Session, user: User, limit: int = 5) -> dict[str, Any]:
+    """按角色查询工单：学生查自己报修的，维修人员查指派给自己的任务。
+
+    只接受当前登录用户，越权数据不会出现在结果里。
+    """
+
+    def brief(order: RepairOrder, reporter: str = "") -> dict[str, Any]:
+        return {
             "id": order.id,
             "order_no": order.order_no,
             "status": order.status,
             "status_label": OrderStatus(order.status).label if OrderStatus.has(order.status) else order.status,
             "location": f"{order.building} {order.room}".strip(),
             "fault_category": order.fault_category,
+            "reporter_name": reporter,
             "submit_time": order.submit_time.strftime("%m-%d %H:%M"),
-            "progress": {
-                "pending_review": 10, "pending_dispatch": 30, "pending_accept": 45,
-                "processing": 65, "pending_confirm": 90, "completed": 100,
-            }.get(order.status, 0),
         }
-        for order in rows
-    ]
+
+    if user.role == "repairer":
+        staff = db.scalar(select(RepairStaff).where(RepairStaff.user_id == user.id))
+        if not staff:
+            return {"scope": "assigned", "orders": []}
+        rows = db.scalars(
+            select(RepairOrder)
+            .where(RepairOrder.repair_staff_id == staff.id)
+            .order_by(RepairOrder.id.desc())
+            .limit(limit)
+        ).all()
+        orders = []
+        for order in rows:
+            reporter = db.get(User, order.user_id)
+            orders.append(brief(order, reporter.real_name if reporter else ""))
+        return {"scope": "assigned", "orders": orders}
+
+    rows = db.scalars(
+        select(RepairOrder)
+        .where(RepairOrder.user_id == user.id)
+        .order_by(RepairOrder.id.desc())
+        .limit(limit)
+    ).all()
+    return {"scope": "reported", "orders": [brief(order) for order in rows]}
 
 
 def query_order_detail(db: Session, user: User, order_no: str) -> dict[str, Any] | None:
