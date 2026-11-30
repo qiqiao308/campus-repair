@@ -1,9 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
+const CLIENT_ROLES = ['student', 'repairer', 'support']
+
 export function homeFor(role) {
   if (role === 'repairer') return '/workbench'
   if (role === 'support') return '/support'
+  if (role === 'student') return '/home'
+  // 未识别角色先落到 /home，由守卫统一拦截（管理员会被引导到登录页并给出提示），
+  // 避免在 redirect 阶段直接回 /login 而丢失提示参数。
   return '/home'
 }
 
@@ -131,11 +136,15 @@ router.beforeEach(async (to) => {
   if (!auth.ready) await auth.bootstrap()
 
   if (to.meta.public) {
-    if (auth.isLoggedIn) return homeFor(auth.role)
+    // 只有客户端角色才自动跳回首页；管理员停留在登录页并提示切换
+    if (auth.isLoggedIn && CLIENT_ROLES.includes(auth.role)) return homeFor(auth.role)
     return true
   }
   if (!auth.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (!CLIENT_ROLES.includes(auth.role)) {
+    return { path: '/login', query: { denied: 'role' } }
   }
   if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
     return homeFor(auth.role)

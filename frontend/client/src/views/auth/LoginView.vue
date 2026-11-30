@@ -108,7 +108,11 @@ const route = useRoute()
 
 const form = reactive({ username: '', password: '' })
 const loading = ref(false)
-const error = ref('')
+const error = ref(
+  route.query.denied === 'role'
+    ? '当前浏览器已以管理员身份登录，客户端不支持管理员账号。请前往管理后台（http://localhost:5174），或在下方登录学生 / 维修人员 / 客服账号。'
+    : '',
+)
 const demoPassword = '123456'
 const demoAccounts = [
   { label: '学生', username: 'student', password: demoPassword },
