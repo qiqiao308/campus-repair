@@ -1,0 +1,24 @@
+# 只启动基础设施（Redis）用于本地开发：
+#   docker compose -f docker-compose.infra.yml up -d
+# 本地 MySQL 继续使用宿主机 3306，不在本文件内管理。
+name: campus-repair-infra
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: campus-repair-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      # 仅绑定回环地址，不暴露到局域网
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:

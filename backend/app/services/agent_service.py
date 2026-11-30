@@ -12,7 +12,7 @@ from app.agent.graph import build_graph
 from app.agent.llm import get_llm
 from app.agent.nodes import AgentNodes
 from app.core.config import get_settings
-from app.core.enums import FaultCategory, OrderStatus, Urgency
+from app.core.enums import FaultCategory, OrderStatus, Role, Urgency
 from app.core.exceptions import AppError, NotFoundError, PermissionDenied
 from app.infrastructure.cache import get_cache
 from app.models.agent import AgentMessage, AgentSession
@@ -151,6 +151,8 @@ def chat(db: Session, user: User, message: str, session_id: str | None = None) -
 
 
 def confirm_repair(db: Session, user: User, payload: RepairConfirmRequest) -> dict[str, Any]:
+    if user.role != Role.STUDENT.value:
+        raise PermissionDenied("当前账号不是学生，无法提交报修；请使用学生账号体验智能报修")
     draft = payload.draft
     if not draft.building:
         raise AppError("缺少报修楼栋")

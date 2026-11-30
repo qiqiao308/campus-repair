@@ -32,7 +32,7 @@
           </div>
         </div>
         <div class="row gap-8">
-          <button class="btn btn-ghost btn-sm" @click="handoff">转人工客服</button>
+          <button v-if="isStudent" class="btn btn-ghost btn-sm" @click="handoff">转人工客服</button>
           <button class="btn btn-soft btn-sm" @click="newSession">新会话</button>
         </div>
       </header>
@@ -66,11 +66,15 @@
                   <label>安全建议</label><b class="tip">{{ message.payload.draft.suggestion }}</b>
                 </div>
               </div>
-              <div class="cc-actions">
+              <div v-if="isStudent" class="cc-actions">
                 <button class="btn btn-primary btn-sm" :disabled="confirming" @click="confirmRepair(message)">
                   {{ confirming ? '提交中…' : '确认提交' }}
                 </button>
                 <button class="btn btn-ghost btn-sm" @click="fillInput('我想修改一下报修信息：')">修改信息</button>
+              </div>
+              <div v-else class="cc-note">
+                <span>当前账号为{{ roleLabel }}，没有报修权限。请使用学生账号体验智能报修；维修人员可使用工单查询与知识问答。</span>
+                <button class="btn btn-ghost btn-sm" @click="switchAccount">切换学生账号</button>
               </div>
             </div>
 
@@ -91,8 +95,8 @@
         </div>
       </div>
 
-      <div v-if="quickReplies.length" class="quick">
-        <button v-for="reply in quickReplies" :key="reply" @click="sendMessage(reply)">{{ reply }}</button>
+      <div v-if="visibleQuickReplies.length" class="quick">
+        <button v-for="reply in visibleQuickReplies" :key="reply" @click="sendMessage(reply)">{{ reply }}</button>
       </div>
 
       <div v-if="pendingImages.length" class="attachments">
@@ -154,8 +158,11 @@
               <span v-for="field in info.missing_fields" :key="field" class="tag">{{ field }}</span>
             </div>
           </div>
-          <div v-else-if="info?.intent === 'repair'" class="missing">
+          <div v-else-if="info?.intent === 'repair' && isStudent" class="missing">
             <div class="small muted">信息已完整，可以提交</div>
+          </div>
+          <div v-else-if="info?.intent === 'repair'" class="missing">
+            <div class="small muted">当前账号仅支持查询与知识问答</div>
           </div>
           <div v-else class="missing">
             <div class="small muted">{{ info ? '当前意图无需填写报修信息' : '开始对话后显示' }}</div>
@@ -201,10 +208,15 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import http from '../../utils/request'
 import { formatTime } from '../../utils/format'
+import { ROLE_LABELS } from '../../utils/enums'
+import { useAuthStore } from '../../stores/auth'
 import AppIcon from '../../components/AppIcon.vue'
 import AuthImage from '../../components/AuthImage.vue'
 
 const router = useRouter()
+const auth = useAuthStore()
+const isStudent = computed(() => auth.role === 'student')
+const roleLabel = computed(() => ROLE_LABELS[auth.role] || '当前角色')
 const sessions = ref([])
 const sessionId = ref('')
 const messages = ref([])
@@ -221,6 +233,9 @@ const samples = ['宿舍水龙头一直漏水怎么报修', '我的报修到哪�
 const flowSteps = ['意图识别', '信息补全', '故障分类', '用户确认']
 
 const completion = computed(() => info.value?.completion || 0)
+const visibleQuickReplies = computed(() =>
+  isStudent.value ? quickReplies.value : quickReplies.value.filter((item) => item !== '确认提交'),
+)
 
 const stageIndex = computed(() => {
   if (!info.value) return -1
@@ -320,6 +335,10 @@ async function sendMessage(text) {
 }
 
 async function confirmRepair(message) {
+  if (!isStudent.value) {
+    ElMessage.warning(`当前是${roleLabel.value}账号，无法提交报修`)
+    return
+  }
   confirming.value = true
   try {
     const draft = { ...message.payload.draft, images: pendingImages.value }
@@ -340,7 +359,16 @@ async function confirmRepair(message) {
   }
 }
 
+async function switchAccount() {
+  await auth.logout()
+  router.replace('/login')
+}
+
 async function handoff() {
+  if (!isStudent.value) {
+    ElMessage.warning('人工客服面向学生客户，维修人员请在工单中处理任务')
+    return
+  }
   try {
     const { value } = await ElMessageBox.prompt('简单说明你遇到的问题，客服接入后会在这里回复你。', '转人工客服', {
       confirmButtonText: '提交',
@@ -428,6 +456,8 @@ onMounted(async () => {
 .cc-grid b { font-size: 12.5px; font-weight: 600; }
 .cc-grid b.tip { font-weight: 400; color: var(--brand-700); line-height: 1.6; }
 .cc-actions { display: flex; gap: 8px; margin-top: 14px; }
+.cc-note { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fdf3e4; color: #8f5a17; font-size: 12px; line-height: 1.6; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+.cc-note .btn { flex: 0 0 auto; }
 .created-card { display: flex; align-items: center; gap: 8px; margin-top: 8px; background: var(--brand-50); color: var(--brand-700); border-radius: 10px; padding: 9px 12px; font-size: 12.5px; }
 .created-card .link { margin-left: auto; font-weight: 600; cursor: pointer; }
 

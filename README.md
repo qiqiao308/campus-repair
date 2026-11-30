@@ -122,6 +122,15 @@ cd frontend/admin  && npm install && npm run dev   # http://localhost:5174
 
 ### 5. Docker 部署
 
+只启动 Redis（本地 MySQL 保持不变，适合本地开发）：
+
+```bash
+docker compose -f docker-compose.infra.yml up -d
+# 仅绑定 127.0.0.1:6379，开启 AOF；docker compose -f docker-compose.infra.yml down 停止
+```
+
+完整容器化部署：
+
 ```bash
 cp .env.example .env          # 必填 SECRET_KEY，建议同时改口令
 docker compose up -d --build
