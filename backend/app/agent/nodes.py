@@ -249,11 +249,26 @@ class AgentNodes:
         }
 
     def human(self, state: AgentState) -> dict[str, Any]:
+        if self.user.role == "repairer":
+            return {
+                "stage": "answered",
+                "reply": (
+                    "维修人员账号不需要转接人工客服。处理工单时如果遇到派单、权限问题，请联系管理员；"
+                    "我也可以帮你查询名下任务或维修知识。"
+                ),
+                "quick_replies": ["我的任务", "维修流程"],
+            }
+        if self.user.role in ("support", "admin"):
+            return {
+                "stage": "answered",
+                "reply": "客服 / 管理员账号无需转接人工客服，直接在「客服工作台」接入客户会话即可。",
+                "quick_replies": ["报修流程"],
+            }
         return {
             "stage": "handoff",
             "handoff": True,
-            "reply": "已为你转接人工客服，客服接入后会在这里回复你。你也可以在「授权管理」中查看客服发起的代操作申请。",
-            "quick_replies": ["继续智能咨询"],
+            "reply": "已为你提交人工客服申请，客服接入后会在这里回复你。",
+            "quick_replies": ["进入人工客服"],
         }
 
     def greet(self, state: AgentState) -> dict[str, Any]:

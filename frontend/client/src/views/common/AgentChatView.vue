@@ -78,6 +78,13 @@
               </div>
             </div>
 
+            <!-- 人工客服会话 -->
+            <div v-if="message.payload?.support_session_id" class="created-card">
+              <AppIcon name="headset" :size="16" />
+              <span>人工客服申请已提交，等待接入</span>
+              <button class="link" @click="$router.push('/support-chat')">进入对话</button>
+            </div>
+
             <!-- 已创建工单 -->
             <div v-if="message.payload?.order_no" class="created-card">
               <AppIcon name="check" :size="16" />
@@ -311,6 +318,10 @@ async function loadSession(id) {
 async function sendMessage(text) {
   const content = (text ?? input.value).trim()
   if (!content || sending.value) return
+  if (content === '进入人工客服') {
+    router.push('/support-chat')
+    return
+  }
   input.value = ''
   quickReplies.value = []
   messages.value.push({
@@ -330,7 +341,13 @@ async function sendMessage(text) {
       id: `bot-${Date.now()}`,
       role: 'assistant',
       content: data.reply,
-      payload: { info: data.info, draft: data.draft, quick_replies: data.quick_replies, handoff: data.info.stage === 'handoff' },
+      payload: {
+        info: data.info,
+        draft: data.draft,
+        quick_replies: data.quick_replies,
+        handoff: data.info.stage === 'handoff',
+        support_session_id: data.support_session_id,
+      },
       created_at: new Date().toISOString(),
     })
     info.value = data.info

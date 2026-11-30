@@ -92,6 +92,29 @@ def chat(db: Session, user: User, message: str, session_id: str | None = None) -
 
     result = graph.invoke(initial)
 
+    # 学生选择"转人工"时真正创建（或复用）客服会话，避免只回一句空提示
+    support_session_id: int | None = None
+    if result.get("intent") == "human" and user.role == Role.STUDENT.value:
+        from app.models.support import SupportSession
+        from app.services import support_service
+
+        existing = db.scalar(
+            select(SupportSession)
+            .where(
+                SupportSession.customer_id == user.id,
+                SupportSession.status != "closed",
+            )
+            .order_by(SupportSession.id.desc())
+        )
+        if existing:
+            support_session_id = existing.id
+            support_service.send_message(db, existing.id, user, message)
+        else:
+            created_session = support_service.create_session(
+                db, user, (message.strip()[:40] or "人工客服申请"), message
+            )
+            support_session_id = created_session.id
+
     info = ExtractedInfo(
         intent=result.get("intent", "knowledge"),
         intent_label=result.get("intent_label", ""),
@@ -114,6 +137,7 @@ def chat(db: Session, user: User, message: str, session_id: str | None = None) -
         "draft": draft,
         "quick_replies": result.get("quick_replies") or [],
         "handoff": bool(result.get("handoff")),
+        "support_session_id": support_session_id,
     }
 
     db.add(
@@ -147,6 +171,7 @@ def chat(db: Session, user: User, message: str, session_id: str | None = None) -
         "quick_replies": result.get("quick_replies") or [],
         "order_no": None,
         "order_id": None,
+        "support_session_id": support_session_id,
     }
 
 

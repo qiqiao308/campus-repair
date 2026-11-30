@@ -117,3 +117,20 @@ def test_support_query_guides_to_order_no(support_client):
     data = support_client.post("/api/v1/agent/chat", json={"message": "我的工单"}).json()
     assert data["info"]["intent"] == "query"
     assert "工单编号" in data["reply"]
+
+
+def test_student_human_creates_session(student_client, support_client):
+    data = student_client.post("/api/v1/agent/chat", json={"message": "我要转人工客服"}).json()
+    assert data["info"]["stage"] == "handoff"
+    assert data["support_session_id"]
+    sessions = support_client.get("/api/v1/support/sessions").json()
+    assert any(item["id"] == data["support_session_id"] for item in sessions)
+
+
+def test_repairer_human_gets_guidance_without_session(repairer_client, support_client):
+    before = len(support_client.get("/api/v1/support/sessions").json())
+    data = repairer_client.post("/api/v1/agent/chat", json={"message": "转人工客服"}).json()
+    assert "维修人员" in data["reply"]
+    assert data["support_session_id"] is None
+    after = len(support_client.get("/api/v1/support/sessions").json())
+    assert after == before

@@ -49,6 +49,7 @@ class ChatResponse(BaseModel):
     quick_replies: list[str] = Field(default_factory=list)
     order_no: Optional[str] = None
     order_id: Optional[int] = None
+    support_session_id: Optional[int] = None
 
 
 class SessionOut(ORMModel):
