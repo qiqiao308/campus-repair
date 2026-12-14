@@ -1,0 +1,11 @@
+# ============================================================
+# 校园设施报修系统 - 开发/测试依赖
+# 安装：pip install -r requirements-dev.txt
+# 仅本地与 CI 使用，不进入生产镜像（backend/Dockerfile 只装 requirements.txt）
+# ============================================================
+-r requirements.txt
+
+# ---- 测试 ----
+pytest==9.2.0
+# starlette TestClient 依赖 httpx
+httpx==0.28.1

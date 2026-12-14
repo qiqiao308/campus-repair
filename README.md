@@ -60,7 +60,8 @@ campus-repair-system/
 │   │   └── main.py
 │   ├── scripts/             # init_db / seed_data / init.sql / smoke_test / wait_for_db
 │   ├── tests/               # 34 个 pytest 用例
-│   ├── requirements.txt
+│   ├── requirements.txt     # 运行时依赖（进生产镜像）
+│   ├── requirements-dev.txt # 测试依赖（pytest / httpx）
 │   └── Dockerfile
 ├── frontend/
 │   ├── client/              # 客户端：学生 / 维修人员 / 客服
@@ -165,6 +166,7 @@ docker compose up -d --build
 
 ```bash
 cd backend
+pip install -r requirements-dev.txt   # 含 requirements.txt + pytest / httpx
 pytest                     # 34 个用例：认证、工单状态机、权限、Agent、代客授权
 python scripts/smoke_test.py   # 需先启动后端，52 项端到端断言
 ```

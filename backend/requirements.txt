@@ -26,12 +26,10 @@ bcrypt==5.0.0
 python-multipart==0.0.20
 
 # ---- LangGraph 智能客服 ----
+# langgraph 运行所需；langchain-core 由其传递安装，此处显式 pin 仅用于锁定版本
 langgraph==1.2.24
 langchain-core==1.7.7
-langchain-openai==1.7.4
+# app/agent/llm.py 直接使用 OpenAI SDK（不走 langchain-openai）
 openai==2.54.0
-langsmith==0.14.17
 
-# ---- 测试 ----
-pytest==9.2.0
-httpx==0.28.1
+# 测试依赖见 requirements-dev.txt
